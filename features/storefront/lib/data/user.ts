@@ -6,6 +6,7 @@ import { gql } from "graphql-request";
 import { openfrontClient } from "@/features/storefront/lib/config";
 import { getAuthHeaders, setAuthToken, removeAuthToken } from "./cookies";
 import { normalizeCountryCode, normalizePostalCode } from "@/features/lib/delivery-zones";
+import { customerErrorMessage } from "../../../lib/customer-errors";
 
 export async function getUser() {
   try {
@@ -196,8 +197,9 @@ export async function login(_currentState: any, formData: FormData) {
 
     return "An unexpected error occurred";
   } catch (error) {
-    console.error("Login error:", error);
-    return error instanceof Error ? error.message : "An unexpected error occurred";
+    // graphql-request's message carries the whole request, password included: never show or log it.
+    console.error("Login error:", customerErrorMessage(error, "request failed"));
+    return "We could not sign you in. Please try again.";
   }
 }
 
@@ -252,9 +254,79 @@ export async function signUp(_currentState: any, formData: FormData) {
 
     return "Account created but sign in failed. Please sign in manually.";
   } catch (error) {
-    console.error("Sign up error:", error);
-    return error instanceof Error ? error.message : "An unexpected error occurred";
+    console.error("Sign up error:", customerErrorMessage(error, "request failed"));
+    return accountErrorMessage(error);
   }
+}
+
+/** The API's own words for a failed sign-up, without graphql-request's request dump. */
+function accountErrorMessage(error: unknown): string {
+  const raw = customerErrorMessage(error, error instanceof Error ? error.message : "");
+  const lower = `${raw} ${JSON.stringify(error ?? "")}`.toLowerCase();
+  if (lower.includes("unique constraint") || lower.includes("email_unique") || lower.includes("p2002")) {
+    return "An account with this email already exists. Sign in instead.";
+  }
+  const password = raw.match(/User\.password:\s*([^\n]+)/i)?.[1]?.trim();
+  if (password) return password.endsWith(".") ? password : `${password}.`;
+  const firstLine = raw.split("\n")[0].trim();
+  if (!firstLine || firstLine.length > 160 || /^(prisma|an unexpected|unexpected error)/i.test(firstLine)) {
+    return "We could not create your account. Please try again.";
+  }
+  return firstLine;
+}
+
+type CheckoutAuthResult = { success: boolean; error?: string; user?: any };
+
+/** Sign in from the checkout page. Same login as the account page; the order bag is not touched. */
+export async function signInAtCheckout(params: { email: string; password: string }): Promise<CheckoutAuthResult> {
+  const email = String(params.email || "").trim();
+  const password = String(params.password || "");
+  if (!email || !password) return { success: false, error: "Enter your email and password." };
+
+  const form = new FormData();
+  form.set("email", email);
+  form.set("password", password);
+  const failure = await login(null, form);
+  if (failure) {
+    return {
+      success: false,
+      error: /authentication failed/i.test(failure)
+        ? "That email and password do not match. Try again, or create an account."
+        : "We could not sign you in. Please try again.",
+    };
+  }
+
+  const user = await getUser();
+  if (!user) return { success: false, error: "We could not sign you in. Please try again." };
+  return { success: true, user };
+}
+
+/** Create an account from the checkout page. Same sign-up as the account page; the order bag is not touched. */
+export async function signUpAtCheckout(params: {
+  email: string;
+  password: string;
+  name: string;
+  phone: string;
+}): Promise<CheckoutAuthResult> {
+  const email = String(params.email || "").trim();
+  const password = String(params.password || "");
+  const name = String(params.name || "").trim();
+  const phone = String(params.phone || "").trim();
+  if (!email || !name || !phone) return { success: false, error: "Enter your name, email and phone." };
+  if (password.length < 8) return { success: false, error: "Password must be at least 8 characters." };
+
+  const form = new FormData();
+  form.set("email", email);
+  form.set("password", password);
+  form.set("name", name);
+  form.set("phone", phone);
+  const failure = await signUp(null, form);
+  if (failure) return { success: false, error: failure };
+
+  (revalidateTag as any)("customer");
+  const user = await getUser();
+  if (!user) return { success: false, error: "Your account was created. Sign in to continue." };
+  return { success: true, user };
 }
 
 export async function signOut() {
