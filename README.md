@@ -149,6 +149,9 @@ openfront-restaurant/
    npm run dev
    ```
 
+   On first run, open `/dashboard` and follow onboarding to create your administrator and store data.
+   There is no seed script; onboarding performs the initial store setup.
+
 4. **Access the application:**
    - **Dashboard**: [http://localhost:3000/dashboard](http://localhost:3000/dashboard)
    - **POS**: [http://localhost:3000/pos](http://localhost:3000/pos)
