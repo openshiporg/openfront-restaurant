@@ -12,6 +12,7 @@ import { getRuntimeConfig } from "./runtimeConfig";
 import { authenticateApiKey, refreshHumanSession } from "./utils/requestAuthentication";
 import { pooledDatabaseUrl } from './database-url';
 import { throwKeystonePrismaErrors } from './lib/keystonePrismaErrors';
+import { withMcpBearerSessions } from "./mcp-oauth/session";
 
 const runtimeConfig = getRuntimeConfig();
 const { databaseURL, sessionSecret } = runtimeConfig;
@@ -238,7 +239,8 @@ export default withAuth(
       isAccessAllowed: ({ session }) => permissions.canAccessDashboard({ session }),
       basePath: "/dashboard",
     },
-    session: statelessSessions(sessionConfig),
+    // MCP OAuth tokens (mcp_at_) resolve to the approving user; cookies and API keys are unchanged.
+    session: withMcpBearerSessions(statelessSessions(sessionConfig)),
     graphql: {
       extendGraphqlSchema,
     },

@@ -47,6 +47,8 @@ import { PaymentWebhookEvent } from './PaymentWebhookEvent';
 import { KitchenTicketEvent } from './KitchenTicketEvent';
 import { IdempotencyKey } from './IdempotencyKey';
 import { ManagerApproval } from './ManagerApproval';
+import { OAuthApp } from './OAuthApp';
+import { OAuthToken } from './OAuthToken';
 
 export const models = {
   User,
@@ -98,6 +100,8 @@ export const models = {
   KitchenTicketEvent,
   IdempotencyKey,
   ManagerApproval,
+  OAuthApp,
+  OAuthToken,
 };
 
 export default models;

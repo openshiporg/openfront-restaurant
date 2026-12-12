@@ -27,8 +27,9 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+// oauth and .well-known (MCP OAuth screens and discovery) serve themselves.
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.svg|images|assets|png|svg|jpg|jpeg|gif|webp).*)",
+    "/((?!api|oauth|\\.well-known|_next/static|_next/image|favicon.svg|images|assets|png|svg|jpg|jpeg|gif|webp).*)",
   ],
 };

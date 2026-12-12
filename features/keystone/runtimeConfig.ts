@@ -1,4 +1,3 @@
-const DEVELOPMENT_SESSION_SECRET = "openfront-restaurant-development-session-secret-change-me";
 const DEVELOPMENT_DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/openfront_restaurant";
 
 function requiredProductionEnv(name: string, value: string | undefined) {
@@ -11,7 +10,11 @@ function requiredProductionEnv(name: string, value: string | undefined) {
 export function getRuntimeConfig() {
   const production = process.env.NODE_ENV === "production";
   const databaseURL = requiredProductionEnv("DATABASE_URL", process.env.DATABASE_URL) || DEVELOPMENT_DATABASE_URL;
-  const sessionSecret = requiredProductionEnv("SESSION_SECRET", process.env.SESSION_SECRET) || DEVELOPMENT_SESSION_SECRET;
+  // Always required (also signs MCP OAuth tokens and consent tickets): no built-in fallback.
+  const sessionSecret = process.env.SESSION_SECRET?.trim() || "";
+  if (!sessionSecret) {
+    throw new Error("SESSION_SECRET is required");
+  }
 
   if (sessionSecret.length < 32) {
     throw new Error("SESSION_SECRET must be at least 32 characters long");
@@ -27,10 +30,6 @@ export function getRuntimeConfig() {
     secretAccessKey: requiredProductionEnv("S3_SECRET_ACCESS_KEY", process.env.S3_SECRET_ACCESS_KEY) || "keystone",
     endpoint: requiredProductionEnv("S3_ENDPOINT", process.env.S3_ENDPOINT) || "https://sfo3.digitaloceanspaces.com",
   };
-
-  if (production && sessionSecret === DEVELOPMENT_SESSION_SECRET) {
-    throw new Error("A development session secret cannot be used in production");
-  }
 
   return { databaseURL, sessionSecret, storage };
 }
